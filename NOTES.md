@@ -96,7 +96,8 @@ answer and the chunks it came from, so it could run live on any question
 sitting, that's a fair alternative and quicker to set up. This system pays off
 as the corpus grows (embed once, query cheaply), in checkable citations, and
 in persistence across sessions. Building and evaluating the infrastructure is
-the point; studying with it is the useful side effect.
+the point; studying with it is the useful side effect. That claim hasn't been
+measured yet: see "Long-context baseline".
 
 ---
 
@@ -546,6 +547,45 @@ The reference answer comes from π0's Overview, but the Overview itself points
 on ("The pre-training phase (Section V-A)"), and section V opens with the
 purpose of each phase. Same narrow-label pattern as act-002 and pi05-001.
 Plain-search rank 5 → 2 on 350w/70.
+
+---
+
+## Long-context baseline (planned 2026-12-19, not built)
+
+Does retrieval beat putting the papers straight into the prompt? Flow 3 argues
+that it pays off as the corpus grows, but at 8 documents that's a guess. This
+baseline gives it a number. It's an eval, so it fits v0.1, and Stan writes it
+(`roboscholar/evals/`).
+
+**Build the judge first.** Score A can't compare the two, because with no
+retrieval there are no ranked chunks to score. The comparison is all score B.
+
+Three conditions over the same 34 golden questions, with the same answering
+model, answer instructions and judge:
+
+| Condition | In context | What it tells us |
+| --- | --- | --- |
+| RAG | What the agent retrieves at 350w/70 | The system as built |
+| Source paper | The whole of `source_paper` | The best case for pasting: someone already picked the right paper |
+| Whole corpus | All 8 documents | The fair rival, since nothing tells it where to look |
+
+Record correctness, groundedness, input tokens, cost and latency per question.
+Judge groundedness against whatever text that condition was given.
+
+Watch for:
+
+- Count the tokens for the whole corpus first, to check that it fits and what a
+  run costs. Prompt caching cuts the cost of resending the same papers, so
+  report cost with and without it.
+- 34 questions is a small set, so a gap of one or two answers is noise. List
+  the questions where the conditions disagree and read them.
+- The model may know these papers from training. Correct but ungrounded
+  answers are the sign of that, in all three conditions.
+
+**Reading the result.** If the whole corpus matches RAG on correctness, then at
+this size retrieval is buying cost, speed and checkable citations, and the
+README should say so. The next thing to measure is where that changes as papers
+are added from the reading queue. If RAG wins, the disagreements show why.
 
 ---
 
