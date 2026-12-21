@@ -560,14 +560,16 @@ baseline gives it a number. It's an eval, so it fits v0.1, and Stan writes it
 **Build the judge first.** Score A can't compare the two, because with no
 retrieval there are no ranked chunks to score. The comparison is all score B.
 
-Three conditions over the same 34 golden questions, with the same answering
-model, answer instructions and judge:
+Four conditions over the same 34 golden questions, with the same answer
+instructions and judge. Run every condition on both `claude-sonnet-5` (the
+agent's model) and `claude-opus-5-5`, and only compare within one model:
 
 | Condition | In context | What it tells us |
 | --- | --- | --- |
 | RAG | What the agent retrieves at 350w/70 | The system as built |
 | Source paper | The whole of `source_paper` | The best case for pasting: someone already picked the right paper |
 | Whole corpus | All 8 documents | The fair rival, since nothing tells it where to look |
+| Shell search | What the model finds with `grep` and `sed` over the papers as text files | Whether embeddings and Chroma beat letting the model search for itself |
 
 Record correctness, groundedness, input tokens, cost and latency per question.
 Judge groundedness against whatever text that condition was given.
@@ -580,12 +582,38 @@ Watch for:
 - 34 questions is a small set, so a gap of one or two answers is noise. List
   the questions where the conditions disagree and read them.
 - The model may know these papers from training. Correct but ungrounded
-  answers are the sign of that, in all three conditions.
+  answers are the sign of that, in all four conditions.
 
 **Reading the result.** If the whole corpus matches RAG on correctness, then at
 this size retrieval is buying cost, speed and checkable citations, and the
 README should say so. The next thing to measure is where that changes as papers
 are added from the reading queue. If RAG wins, the disagreements show why.
+
+### The shell search condition (added 2026-12-21)
+
+The idea comes from two posts arguing that capable models need less built
+around them. [FreeHand](https://arxiv.org/abs/2612.02442) is a coding agent
+with one shell tool and a short prompt. It beat Claude Code with Opus 5.5, but
+lost to it with Sonnet 5.5 on the one benchmark they ran. [Hatchery's memory
+post](https://hatchery.build/blog/the-bitter-lesson-for-agent-memory) found
+that searching raw logs beat most specialised memory systems, by more as models
+improved. Both teams tested their own work, and neither tested papers. That
+raises the question for this project: does the pipeline help Sonnet more than
+Opus?
+
+- Use the same loop as `agent.py` and swap `search_corpus` for a shell tool,
+  so the tool is the only difference.
+- Write the text out from the same parse that `ingest.py` chunks, one file per
+  document with page markers. Otherwise the result mixes in PDF parsing.
+- Give the shell a copy of those files and nothing else. The golden set, which
+  holds the answers, has to be out of its reach.
+- Cap the number of turns, and record turns and tool calls as well as tokens.
+  Several rounds of searching can cost more than one retrieval.
+
+If shell search matches RAG on Opus but not on Sonnet, the pipeline is making
+up for the weaker model. If RAG wins on both, it's earning its place at this
+corpus size. The golden questions each draw on one paper, so this says nothing
+about cross-paper questions, where search alone may do worse.
 
 ---
 
